@@ -1,0 +1,173 @@
+default_platform(:ios)
+
+# ========================================
+# iOS Lanes
+# ========================================
+
+platform :ios do
+  desc "Validate App Store metadata before upload/release"
+  lane :validate_release_metadata do
+    metadata_dir = File.join(__dir__, "metadata", "ja")
+    release_notes = File.read(File.join(metadata_dir, "release_notes.txt")).strip
+    promotional_text = File.read(File.join(metadata_dir, "promotional_text.txt")).strip
+
+    UI.user_error!("release_notes.txt が空です") if release_notes.empty?
+    UI.user_error!("promotional_text.txt が空です") if promotional_text.empty?
+
+    UI.success("iOS metadata validation passed")
+  end
+
+  desc "Upload metadata to App Store Connect (without binary)"
+  lane :upload_metadata do
+    validate_release_metadata
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+      key_filepath: ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"] || "./fastlane/AuthKey.p8"
+    )
+
+    deliver(
+      api_key: api_key,
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      skip_metadata: false,
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
+
+  desc "Upload screenshots to App Store Connect"
+  lane :upload_screenshots do
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+      key_filepath: ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"] || "./fastlane/AuthKey.p8"
+    )
+
+    deliver(
+      api_key: api_key,
+      skip_binary_upload: true,
+      skip_screenshots: false,
+      skip_metadata: true,
+      overwrite_screenshots: true,
+      run_precheck_before_submit: false,
+      force: true
+    )
+  end
+
+  desc "Upload to TestFlight"
+  lane :beta do |options|
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+      key_filepath: ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"] || "./fastlane/AuthKey.p8"
+    )
+
+    match(type: "appstore", readonly: true, api_key: api_key)
+
+    # EAS でビルド済みの .ipa を使う場合はパスを指定
+    # ipa_path = options[:ipa_path] || "build/YOUR_SCHEME.ipa"
+
+    upload_to_testflight(
+      api_key: api_key,
+      skip_waiting_for_build_processing: true,
+      changelog: options[:changelog] || "Beta build"
+    )
+  end
+
+  desc "Submit to App Store for review"
+  lane :release do
+    validate_release_metadata
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
+      issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
+      key_filepath: ENV["APP_STORE_CONNECT_API_KEY_KEY_FILEPATH"] || "./fastlane/AuthKey.p8"
+    )
+
+    deliver(
+      api_key: api_key,
+      skip_binary_upload: true,
+      skip_screenshots: true,
+      skip_metadata: false,
+      submit_for_review: true,
+      automatic_release: true,
+      force: true,
+      run_precheck_before_submit: false,
+      reject_if_possible: true,
+      submission_information: {
+        content_rights_contains_third_party_content: false,
+        content_rights_has_rights: true,
+        export_compliance_uses_encryption: false
+      }
+    )
+  end
+
+  desc "Sync certificates and provisioning profiles"
+  lane :sync_certs do |options|
+    match(
+      type: options[:type] || "development",
+      readonly: options[:readonly] || true
+    )
+  end
+
+  error do |lane, exception|
+    UI.error("iOS lane #{lane} failed: #{exception.message}")
+  end
+end
+
+# ========================================
+# Android Lanes
+# ========================================
+
+platform :android do
+  desc "Upload to Google Play Internal Testing"
+  lane :beta do |options|
+    upload_to_play_store(
+      track: "internal",
+      aab: options[:aab_path] || "build/app-release.aab",
+      skip_upload_screenshots: true,
+      skip_upload_metadata: true,
+      skip_upload_images: true
+    )
+  end
+
+  desc "Promote Internal Testing to Production"
+  lane :release do
+    upload_to_play_store(
+      track: "internal",
+      track_promote_to: "production",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_screenshots: true,
+      skip_upload_metadata: false
+    )
+  end
+
+  desc "Upload metadata to Google Play"
+  lane :upload_metadata do
+    upload_to_play_store(
+      track: "internal",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_screenshots: true,
+      skip_upload_metadata: false
+    )
+  end
+
+  desc "Upload screenshots to Google Play"
+  lane :upload_screenshots do
+    upload_to_play_store(
+      track: "internal",
+      skip_upload_apk: true,
+      skip_upload_aab: true,
+      skip_upload_screenshots: false,
+      skip_upload_metadata: true
+    )
+  end
+
+  error do |lane, exception|
+    UI.error("Android lane #{lane} failed: #{exception.message}")
+  end
+end

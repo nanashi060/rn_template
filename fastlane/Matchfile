@@ -1,0 +1,12 @@
+# Git repository to store certificates
+git_url("YOUR_CERTS_REPO")
+
+storage_mode("git")
+
+type("appstore")
+
+app_identifier(["YOUR_APP_IDENTIFIER"])
+
+username(ENV["FASTLANE_USER"] || "YOUR_APPLE_ID")
+
+team_id("YOUR_TEAM_ID")
