@@ -72,6 +72,18 @@ src/
 └── utils/            # ユーティリティ関数
 ```
 
+## Agent Skills
+
+以下の Skills が利用可能。React Native / Expo 関連の実装・最適化時に自動参照される。
+
+| Skills | 提供元 | カバー範囲 |
+|--------|--------|-----------|
+| `expo` | expo/skills | Expo SDK・EAS・Expo Router のベストプラクティス |
+| `react-native-best-practices` | callstackincubator/agent-skills | FPS・TTI・バンドルサイズ・メモリ・アニメーション最適化 |
+| `vercel-react-native-skills` | vercel-labs/agent-skills | リストパフォーマンス・アニメーション・ナビゲーション・状態管理 |
+
+> **優先順位**: パフォーマンス問題は Callstack skills → Vercel skills の順で参照。Expo 固有の設定は expo skills を参照。
+
 ## Agent Team & Whiteboard
 
 エージェントチーム（TeamCreate）でタスクを実行する際は、**ホワイトボード**（共有 Markdown ファイル）を使って知識を共有する。
